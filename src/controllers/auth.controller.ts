@@ -48,19 +48,19 @@ export async function discordCallback(
       return;
     }
 
-    const { code, state, error, error_description } = req.query as Record<string, string>;
+    const { code, state, error, error_description } = req.query;
 
     // User denied authorization on Discord's side
     if (error) {
-      res.redirect(
-        `${env.CLIENT_URL}/auth/error?message=${encodeURIComponent(
-          error_description ?? 'Discord authorization was denied.'
-        )}`
-      );
+      const desc =
+        typeof error_description === 'string'
+          ? error_description
+          : 'Discord authorization was denied.';
+      res.redirect(`${env.CLIENT_URL}/auth/error?message=${encodeURIComponent(desc)}`);
       return;
     }
 
-    if (!code || !state) {
+    if (typeof code !== 'string' || typeof state !== 'string' || !code || !state) {
       res.redirect(`${env.CLIENT_URL}/auth/error?message=Missing+OAuth+parameters`);
       return;
     }

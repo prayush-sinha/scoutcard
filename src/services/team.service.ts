@@ -14,7 +14,7 @@ const VALID_ROLES: ValorantRole[] = [
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
-function validateTeamInput(
+export function validateTeamInput(
   input: TeamInput,
   mode: 'create' | 'update'
 ): ValidationError[] {
@@ -24,8 +24,7 @@ function validateTeamInput(
   if (input.name !== undefined) {
     if (typeof input.name !== 'string' || input.name.trim().length < 2) {
       errors.push({ field: 'name', message: 'Team name must be at least 2 characters.' });
-    }
-    if (input.name.trim().length > 50) {
+    } else if (input.name.trim().length > 50) {
       errors.push({ field: 'name', message: 'Team name cannot exceed 50 characters.' });
     }
   } else if (mode === 'create') {
@@ -54,7 +53,14 @@ function validateTeamInput(
           message: `Invalid roles: ${invalidRoles.join(', ')}. Allowed: ${VALID_ROLES.join(', ')}`,
         });
       }
+      if (new Set(input.recruitingRoles).size !== input.recruitingRoles.length) {
+        errors.push({ field: 'recruitingRoles', message: 'Duplicate recruiting roles are not allowed.' });
+      }
     }
+  }
+
+  if (input.isActivelyRecruiting !== undefined && typeof input.isActivelyRecruiting !== 'boolean') {
+    errors.push({ field: 'isActivelyRecruiting', message: 'isActivelyRecruiting must be a boolean.' });
   }
 
   // Required hours (practice schedule)

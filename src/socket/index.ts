@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
 import { JwtPayload } from '../types';
+import { isValidUuid } from '../utils/validation';
 
 interface AuthedSocket extends Socket {
   userId?: string;
@@ -23,9 +24,16 @@ export function initSocket(httpServer: HttpServer): SocketIOServer {
   io.use(async (socket: AuthedSocket, next) => {
     try {
       const token = socket.handshake.auth?.token;
-      if (!token) return next(new Error('No token provided'));
+      if (typeof token !== 'string' || !token.trim()) {
+        return next(new Error('No token provided'));
+      }
 
-      const payload = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+      const payload = jwt.verify(token.trim(), env.JWT_SECRET, {
+        algorithms: ['HS256'],
+      }) as JwtPayload;
+      if (!payload || !isValidUuid(payload.userId)) {
+        return next(new Error('Invalid token payload'));
+      }
       socket.userId = payload.userId;
       next();
     } catch (err) {
@@ -39,9 +47,9 @@ export function initSocket(httpServer: HttpServer): SocketIOServer {
       socket.join(`user:${socket.userId}`);
     }
 
-    socket.on('team:subscribe', async (teamId: string) => {
+    socket.on('team:subscribe', async (teamId: unknown) => {
       // Only the team's captain should join its room
-      if (!socket.userId) return;
+      if (!socket.userId || !isValidUuid(teamId)) return;
       try {
         const team = await prisma.team.findUnique({
           where: { id: teamId },
@@ -55,7 +63,8 @@ export function initSocket(httpServer: HttpServer): SocketIOServer {
       }
     });
 
-    socket.on('team:unsubscribe', (teamId: string) => {
+    socket.on('team:unsubscribe', (teamId: unknown) => {
+      if (!isValidUuid(teamId)) return;
       socket.leave(`team:${teamId}`);
     });
 

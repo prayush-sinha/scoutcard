@@ -22,22 +22,27 @@ const DISCORD_SCOPES = ['identify', 'email'].join(' ');
 const pendingStates = new Map<string, number>(); // state → expiry timestamp
 
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_PENDING_STATES = 10_000;
 
 function generateState(): string {
   const state = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
-  pendingStates.set(state, now + STATE_TTL_MS);
 
   // Prune expired states on every generation to prevent unbounded map growth
-  // (abandoned OAuth flows where the user closed Discord before granting access).
   for (const [key, expiry] of pendingStates) {
     if (now > expiry) pendingStates.delete(key);
   }
+  if (pendingStates.size >= MAX_PENDING_STATES) {
+    const oldest = pendingStates.keys().next().value;
+    if (oldest) pendingStates.delete(oldest);
+  }
 
+  pendingStates.set(state, now + STATE_TTL_MS);
   return state;
 }
 
 function validateState(state: string): boolean {
+  if (typeof state !== 'string' || !state) return false;
   const expiry = pendingStates.get(state);
   if (!expiry) return false;
   pendingStates.delete(state);

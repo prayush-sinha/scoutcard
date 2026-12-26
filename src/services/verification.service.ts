@@ -388,7 +388,7 @@ const RADIANT_TIER = 24;
 const IMMORTAL_TIER = 21; // Immortal 1
 const DIAMOND_TIER = 18;  // Diamond 1
 
-function calculateTrustScore(trackerData: TrackerSummary | null): {
+export function calculateTrustScore(trackerData: TrackerSummary | null): {
   score: number;
   breakdown: TrustBreakdown;
 } {
@@ -456,13 +456,25 @@ function calculateTrustScore(trackerData: TrackerSummary | null): {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function parseRiotId(riotId: string): { name: string; tag: string } {
-  // Support both "TenZ#NA1" and "TenZ NA1" formats
-  const parts = riotId.includes('#') ? riotId.split('#') : riotId.split(' ');
-  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+export function parseRiotId(riotId: unknown): { name: string; tag: string } {
+  if (typeof riotId !== 'string') {
     throw new Error('INVALID_RIOT_ID');
   }
-  return { name: parts[0].trim(), tag: parts[1].trim() };
+  const trimmed = riotId.trim();
+  if (!trimmed || /[\x00-\x1f/?\\]/.test(trimmed)) {
+    throw new Error('INVALID_RIOT_ID');
+  }
+  // Support both "TenZ#NA1" and "TenZ NA1" formats
+  const parts = trimmed.includes('#') ? trimmed.split('#') : trimmed.split(/\s+/);
+  if (parts.length !== 2) {
+    throw new Error('INVALID_RIOT_ID');
+  }
+  const name = parts[0].trim();
+  const tag = parts[1].trim();
+  if (!name || !tag || name.length > 32 || tag.length > 10) {
+    throw new Error('INVALID_RIOT_ID');
+  }
+  return { name, tag };
 }
 
 /**

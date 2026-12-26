@@ -262,7 +262,7 @@ const applicationSelectFields = {
 // ─── Phase 3.2: Status Management & Kanban Transitions ────────────────────────
 
 // Allowed status transitions (Kanban columns)
-const VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
+export const VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
   Applied: ['Reviewed', 'Trialing', 'Rejected'],
   Reviewed: ['Trialing', 'Accepted', 'Rejected', 'Applied'],
   Trialing: ['Accepted', 'Rejected', 'Reviewed'],
@@ -285,6 +285,9 @@ export async function updateStatus({
 }: UpdateStatusInput) {
   if (!isValidUuid(applicationId) || !isValidUuid(changedBy)) {
     throw createError('Invalid application or user ID format.', 400);
+  }
+  if (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 500)) {
+    throw createError('Reason must be a string of at most 500 characters.', 400);
   }
 
   const application = await prisma.application.findUnique({
@@ -374,7 +377,7 @@ export async function updateStatus({
 }
 
 export async function getStatusHistory(applicationId: string, requestingUserId: string) {
-  if (!isValidUuid(applicationId)) {
+  if (!isValidUuid(applicationId) || !isValidUuid(requestingUserId)) {
     throw createError('Invalid application ID format.', 400);
   }
 

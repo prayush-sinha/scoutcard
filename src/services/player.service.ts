@@ -34,9 +34,13 @@ export function isValidVodUrl(url: string): boolean {
 export function isValidAvailabilityHours(hours: unknown): hours is number[] {
   if (!Array.isArray(hours)) return false;
   if (hours.length > 168) return false;
-  return hours.every(
-    (h) => typeof h === 'number' && Number.isInteger(h) && h >= 0 && h <= 167
-  );
+  const seen = new Set<number>();
+  for (const h of hours) {
+    if (typeof h !== 'number' || !Number.isInteger(h) || h < 0 || h > 167) return false;
+    if (seen.has(h)) return false;
+    seen.add(h);
+  }
+  return true;
 }
 
 // ─── Scout card validation ────────────────────────────────────────────────────
@@ -104,20 +108,27 @@ export function validateScoutCard(
     errors.push({ field: 'flexAgent', message: 'A flex agent is required to publish.' });
   }
 
-  // Playstyle tags — max 2 per player, from allowed set.
+  // Playstyle tags — max 2 per player, from allowed set, no duplicates.
   // At least 1 is required to publish so teams know how you play.
   if (input.playstyleTags !== undefined) {
-    if (input.playstyleTags.length > 2) {
-      errors.push({ field: 'playstyleTags', message: 'Maximum 2 playstyle tags allowed.' });
-    }
-    const invalidTags = input.playstyleTags.filter(
-      (t) => !PLAYSTYLE_TAGS.includes(t as PlaystyleTag)
-    );
-    if (invalidTags.length > 0) {
-      errors.push({
-        field: 'playstyleTags',
-        message: `Invalid tags: ${invalidTags.join(', ')}. Allowed: ${PLAYSTYLE_TAGS.join(', ')}`,
-      });
+    if (!Array.isArray(input.playstyleTags)) {
+      errors.push({ field: 'playstyleTags', message: 'playstyleTags must be an array.' });
+    } else {
+      if (input.playstyleTags.length > 2) {
+        errors.push({ field: 'playstyleTags', message: 'Maximum 2 playstyle tags allowed.' });
+      }
+      const invalidTags = input.playstyleTags.filter(
+        (t) => !PLAYSTYLE_TAGS.includes(t as PlaystyleTag)
+      );
+      if (invalidTags.length > 0) {
+        errors.push({
+          field: 'playstyleTags',
+          message: `Invalid tags: ${invalidTags.join(', ')}. Allowed: ${PLAYSTYLE_TAGS.join(', ')}`,
+        });
+      }
+      if (new Set(input.playstyleTags).size !== input.playstyleTags.length) {
+        errors.push({ field: 'playstyleTags', message: 'Duplicate playstyle tags are not allowed.' });
+      }
     }
   }
 

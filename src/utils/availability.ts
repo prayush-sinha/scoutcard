@@ -48,13 +48,14 @@ export function calculateOverlapWithSet(
   requiredHoursSet: Set<number>
 ): number {
   if (playerHours.length === 0 || requiredHoursSet.size === 0) return 0;
-  let count = 0;
+  const seen = new Set<number>();
   for (let i = 0; i < playerHours.length; i++) {
-    if (requiredHoursSet.has(playerHours[i])) {
-      count++;
+    const h = playerHours[i];
+    if (requiredHoursSet.has(h)) {
+      seen.add(h);
     }
   }
-  return count;
+  return seen.size;
 }
 
 /**
